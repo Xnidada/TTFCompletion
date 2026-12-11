@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>字体补全工具 · TTF Completion</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --ink: #1f2430;
+    --muted: #6b7280;
+    --line: #e6e9f2;
+    --primary: #4f46e5;
+    --primary-2: #6366f1;
+    --primary-soft: #eef0ff;
+    --ok: #12b981;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 16px;
+    --shadow: 0 10px 30px rgba(30, 41, 90, 0.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, #e9ecff 0%, transparent 60%),
+                radial-gradient(1000px 500px at 110% 0%, #e6fbf4 0%, transparent 55%),
+                var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 80px; }
+  header.hero {
+    display: flex; align-items: center; gap: 16px; margin: 8px 0 26px;
+  }
+  .logo {
+    width: 52px; height: 52px; border-radius: 14px; flex: none;
+    background: linear-gradient(135deg, var(--primary), #8b5cf6);
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 24px;
+    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.35);
+  }
+  .hero h1 { font-size: 24px; margin: 0; letter-spacing: .3px; }
+  .hero p { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; }
+  .hero .badge {
+    margin-left: auto; font-size: 12px; color: var(--primary);
+    background: var(--primary-soft); border: 1px solid #dfe1ff;
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 22px; margin-bottom: 20px;
+  }
+  .card h2 { margin: 0 0 4px; font-size: 16px; }
+  .card .sub { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+  /* Dropzone */
+  #dropzone {
+    border: 2px dashed #cdd3e6; border-radius: 14px; padding: 34px 20px;
+    text-align: center; cursor: pointer; transition: all .18s ease;
+    background: #fbfcff;
+  }
+  #dropzone:hover, #dropzone.drag { border-color: var(--primary-2); background: var(--primary-soft); }
+  #dropzone .icon { font-size: 34px; }
+  #dropzone .big { font-size: 15px; font-weight: 600; margin-top: 8px; }
+  #dropzone .hint { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+
+  .fileinfo { display: none; align-items: center; gap: 14px; margin-top: 16px;
+    background: #f7f9ff; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .fileinfo.show { display: flex; }
+  .fileinfo .ficon { width: 40px; height: 40px; border-radius: 10px; background: var(--primary-soft);
+    color: var(--primary); display: grid; place-items: center; font-weight: 700; }
+  .fileinfo .fname { font-weight: 600; word-break: break-all; }
+  .fileinfo .fmeta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+  button {
+    font: inherit; border: none; cursor: pointer; border-radius: 11px;
+    padding: 11px 20px; font-weight: 600; font-size: 14px; transition: all .15s ease;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: linear-gradient(135deg, var(--primary), #7c3aed); color: #fff;
+    box-shadow: 0 8px 18px rgba(79,70,229,.28); }
+  .btn-primary:not(:disabled):hover { transform: translateY(-1px); box-shadow: 0 11px 22px rgba(79,70,229,.34); }
+  .btn-ghost { background: #f1f3fb; color: var(--ink); border: 1px solid var(--line); }
+  .btn-ghost:not(:disabled):hover { background: #e9ecf9; }
+  .btn-ok { background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+    box-shadow: 0 8px 18px rgba(16,185,129,.26); }
+
+  /* Progress */
+  #progressWrap { display: none; margin-top: 18px; }
+  #progressWrap.show { display: block; }
+  .ptrack { height: 10px; background: #edf0f9; border-radius: 999px; overflow: hidden; }
+  .pfill { height: 100%; width: 0%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--primary), #8b5cf6);
+    transition: width .4s ease; position: relative; overflow: hidden; }
+  .pfill::after { content:""; position:absolute; inset:0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
+    animation: shine 1.2s linear infinite; }
+  @keyframes shine { from { transform: translateX(-100%);} to { transform: translateX(100%);} }
+  .pmsg { font-size: 13px; color: var(--muted); margin-top: 8px; display:flex; justify-content:space-between; }
+
+  /* Stat grid */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 4px; }
+  .stat { background: #fbfcff; border: 1px solid var(--line); border-radius: 13px; padding: 16px; }
+  .stat .label { font-size: 12.5px; color: var(--muted); }
+  .stat .val { font-size: 26px; font-weight: 800; margin-top: 6px; letter-spacing: .5px; }
+  .stat .val small { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .stat.hl { background: linear-gradient(135deg, #fff7ed, #fff); border-color: #ffe4c2; }
+  .stat.hl .val { color: #d97706; }
+  .stat.ok .val { color: var(--ok); }
+  .meter { height: 8px; border-radius: 999px; background:#edf0f9; margin-top:10px; overflow:hidden;}
+  .meter > i { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#34d399,#10b981); }
+
+  /* Missing grid */
+  .missing-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px;}
+  .missing-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap:8px; }
+  .mchip { aspect-ratio: 1/1; border:1px solid var(--line); border-radius:9px; background:#fff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    font-size:20px; color:var(--ink); position:relative; overflow:hidden; }
+  .mchip .cp { font-size:8.5px; color:#9aa1b5; letter-spacing:-.2px; }
+  .mchip:hover { border-color:var(--primary-2); background:var(--primary-soft); }
+  .pager { display:flex; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap; }
+  .pager .info { font-size:13px; color:var(--muted); }
+
+  /* Preview */
+  .preview-controls { display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-bottom:16px;}
+  .preview-controls input[type=text] {
+    flex:1; min-width:240px; font:inherit; padding:11px 14px; border-radius:11px;
+    border:1px solid var(--line); background:#fbfcff; outline:none; }
+  .preview-controls input[type=text]:focus { border-color:var(--primary-2); }
+  .preview-controls input[type=range] { width:150px; accent-color: var(--primary); }
+  .preview-controls .lbl { font-size:13px; color:var(--muted); }
+  .preview-imgs { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .pv { border:1px solid var(--line); border-radius:13px; overflow:hidden; background:#fff; }
+  .pv .pv-head { padding:9px 14px; font-size:13px; font-weight:600; display:flex; align-items:center; gap:8px;
+     border-bottom:1px solid var(--line); background:#fafbff;}
+  .pv .pv-head .dot { width:8px;height:8px;border-radius:50%; }
+  .pv.orig .dot { background:#f59e0b; } .pv.done .dot { background:#10b981; }
+  .pv .pv-body { padding:16px; min-height:120px; display:grid; place-items:center;
+     background: repeating-linear-gradient(45deg,#fcfcfe,#fcfcfe 10px,#f7f8fc 10px,#f7f8fc 20px); }
+  .pv img { max-width:100%; height:auto; }
+  .pv .empty { color:#b6bccd; font-size:13px; }
+
+  .toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:#111827; color:#fff; padding:12px 18px; border-radius:11px; font-size:13.5px;
+    opacity:0; pointer-events:none; transition:all .25s ease; z-index:99; max-width:90vw; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast.err { background:#b91c1c; }
+
+  .hidden { display: none !important; }
+  .foot { text-align:center; color:#a2a9bd; font-size:12.5px; margin-top:26px; }
+  .foot a { color:#8b90a8; }
+
+  @media (max-width: 720px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .preview-imgs { grid-template-columns: 1fr; }
+    .hero .badge { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="logo">字</div>
+    <div>
+      <h1>字体补全工具</h1>
+      <p>导入字体 · 与 SIMSUN.TTC 逐字比对 · 用宋体补全缺失字形</p>
+    </div>
+    <div class="badge" id="simsunBadge">SIMSUN 参考字体 · 检测中…</div>
+  </header>
+
+  <!-- Upload -->
+  <section class="card">
+    <h2>1 · 导入字体</h2>
+    <p class="sub">支持 TrueType 字体（.ttf / .ttc）。上传后会自动与 SIMSUN.TTC 比对缺失字符。</p>
+    <div id="dropzone">
+      <div class="icon">📄</div>
+      <div class="big">点击选择字体文件，或将字体拖拽到此处</div>
+      <div class="hint">最大支持 100MB · TrueType 轮廓（glyf）</div>
+    </div>
+    <input type="file" id="fileInput" accept=".ttf,.ttc,.otf,.otc" hidden />
+    <div class="fileinfo" id="fileinfo">
+      <div class="ficon">Aa</div>
+      <div>
+        <div class="fname" id="fName"></div>
+        <div class="fmeta" id="fMeta"></div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="btn-ghost" id="btnAnalyze" disabled>🔍 重新分析</button>
+      <button class="btn-primary" id="btnComplete" disabled>✨ 用宋体补全缺失字</button>
+    </div>
+    <div id="progressWrap">
+      <div class="ptrack"><div class="pfill" id="pfill"></div></div>
+      <div class="pmsg"><span id="pmsg">准备中…</span><span id="ppct">0%</span></div>
+    </div>
+  </section>
+
+  <!-- Analysis results -->
+  <section class="card hidden" id="analysisCard">
+    <h2>2 · 比对结果</h2>
+    <p class="sub" id="analysisSub">导入字体与 SIMSUN.TTC 的字符覆盖情况</p>
+    <div class="stats">
+      <div class="stat"><div class="label">SIMSUN 收录字符</div><div class="val" id="statSimsun">—</div></div>
+      <div class="stat ok"><div class="label">导入字体可正常显示</div><div class="val" id="statRender">—</div></div>
+      <div class="stat hl"><div class="label">缺失 / 待补全</div><div class="val" id="statMissing">—</div></div>
+      <div class="stat"><div class="label">当前覆盖率</div><div class="val" id="statCoverage">—</div>
+        <div class="meter"><i id="coverageMeter" style="width:0%"></i></div></div>
+    </div>
+  </section>
+
+  <!-- Missing characters -->
+  <section class="card hidden" id="missingCard">
+    <h2>3 · 缺失字符明细</h2>
+    <div class="missing-head">
+      <span class="sub" id="missingSummary" style="margin:0"></span>
+      <button class="btn-ghost" id="btnDownloadList" style="padding:8px 14px;font-size:13px">⬇ 下载完整清单</button>
+    </div>
+    <div class="missing-grid" id="missingGrid"></div>
+    <div class="pager">
+      <button class="btn-ghost" id="btnPrev" style="padding:8px 16px">上一页</button>
+      <span class="info" id="pageInfo">—</span>
+      <button class="btn-ghost" id="btnNext" style="padding:8px 16px">下一页</button>
+    </div>
+  </section>
+
+  <!-- Preview -->
+  <section class="card hidden" id="previewCard">
+    <h2>4 · 效果预览</h2>
+    <p class="sub">输入任意文字，对比原字体与补全后字体的渲染效果。</p>
+    <div class="preview-controls">
+      <input type="text" id="previewText" value="汉字补全测试 ABCabc 123" maxlength="80" />
+      <span class="lbl">字号</span>
+      <input type="range" id="previewSize" min="24" max="120" value="56" />
+      <button class="btn-ghost" id="btnPreview" style="padding:9px 16px">刷新预览</button>
+    </div>
+    <div class="preview-imgs">
+      <div class="pv orig">
+        <div class="pv-head"><span class="dot"></span>原字体</div>
+        <div class="pv-body" id="pvOrig"><span class="empty">—</span></div>
+      </div>
+      <div class="pv done">
+        <div class="pv-head"><span class="dot"></span>补全后（SIMSUN 补齐）</div>
+        <div class="pv-body" id="pvDone"><span class="empty" id="pvDoneEmpty">补全后显示预览</span></div>
+      </div>
+    </div>
+    <div class="btns" id="downloadBar" style="display:none">
+      <button class="btn-ok" id="btnDownload">⬇ 下载补全后的字体</button>
+      <span class="sub" id="downloadHint" style="margin:0;align-self:center"></span>
+    </div>
+  </section>
+
+  <div class="foot">
+    TTFCompletion · 参考字体 SIMSUN.TTC · 缺失字符以宋体字形补全 · 补全仅用于个人字体修复场景
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const state = {
+  fontId: null,
+  analysis: null,
+  missingTotal: 0,
+  page: 0,
+  pageSize: 160,
+  hasOutput: false,
+};
+
+function toast(msg, isErr = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(t._h);
+  t._h = setTimeout(() => (t.className = "toast"), 3200);
+}
+
+async function api(url, opts) {
+  const res = await fetch(url, opts);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { const j = await res.json(); detail = j.detail || detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  return res;
+}
+async function apiJson(url, opts) { return (await api(url, opts)).json(); }
+
+function fmt(n) { return (n === null || n === undefined) ? "—" : n.toLocaleString(); }
+
+// ---- Service info ----
+async function loadInfo() {
+  try {
+    const info = await apiJson("/api/info");
+    const el = $("#simsunBadge");
+    if (info.simsun_available) {
+      el.textContent = `SIMSUN 参考字体 · ${fmt(info.simsun_total)} 字`;
+    } else {
+      el.textContent = "⚠ 未找到 SIMSUN.TTC";
+      el.style.color = "#b91c1c";
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// ---- Upload ----
+const dz = $("#dropzone"), fi = $("#fileInput");
+dz.addEventListener("click", () => fi.click());
+dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
+dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+dz.addEventListener("drop", (e) => {
+  e.preventDefault(); dz.classList.remove("drag");
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+fi.addEventListener("change", () => { if (fi.files.length) uploadFile(fi.files[0]); });
+
+async function uploadFile(file) {
+  if (!/\.(ttf|ttc|otf|otc)$/i.test(file.name)) { toast("请上传 .ttf / .ttc 字体文件", true); return; }
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    showProgress(0, "正在上传…");
+    const data = await apiJson("/api/upload", { method: "POST", body: fd });
+    state.fontId = data.font_id;
+    state.hasOutput = false;
+    state.analysis = null;
+    $("#downloadBar").style.display = "none";
+    $("#pvDoneEmpty").textContent = "补全后显示预览";
+    $("#pvDone").innerHTML = '<span class="empty" id="pvDoneEmpty">补全后显示预览</span>';
+
+    $("#fName").textContent = data.filename;
+    $("#fMeta").textContent =
+      `UPM ${data.summary.units_per_em} · 字形 ${fmt(data.summary.glyph_count)} · 字符 ${fmt(data.summary.cmap_count)} · ${(data.size/1048576).toFixed(2)} MB`;
+    $("#fileinfo").classList.add("show");
+    hideProgress();
+    toast("上传成功，开始比对…");
+    startAnalyze();
+  } catch (e) {
+    hideProgress();
+    toast("上传失败：" + e.message, true);
+  }
+}
+
+// ---- Progress ----
+function showProgress(frac, msg) {
+  $("#progressWrap").classList.add("show");
+  setProgress(frac, msg);
+}
+function setProgress(frac, msg) {
+  const p = Math.max(0, Math.min(1, frac || 0));
+  $("#pfill").style.width = (p * 100).toFixed(1) + "%";
+  $("#ppct").textContent = Math.round(p * 100) + "%";
+  if (msg) $("#pmsg").textContent = msg;
+}
+function hideProgress() { $("#progressWrap").classList.remove("show"); }
+
+async function pollJob(jobId, onProgress) {
+  while (true) {
+    const j = await apiJson(`/api/jobs/${jobId}`);
+    if (onProgress) onProgress(j);
+    if (j.status === "done") return j;
+    if (j.status === "error") throw new Error(j.error || "任务失败");
+    await new Promise((r) => setTimeout(r, 650));
+  }
+}
+
+// ---- Analyze ----
+$("#btnAnalyze").addEventListener("click", startAnalyze);
+
+async function startAnalyze() {
+  if (!state.fontId) return;
+  setBusy(true);
+  try {
+    const { job_id } = await apiJson(`/api/analyze/${state.fontId}`, { method: "POST" });
+    showProgress(0.02, "正在分析…");
+    const job = await pollJob(job_id, (j) => setProgress(j.progress, j.message));
+    state.analysis = job.result;
+    renderAnalysis(job.result);
+    hideProgress();
+    await loadMissing(0);
+    buildDefaultPreviewText();
+    showPreviewSection();
+    renderPreviews();
+    toast("比对完成");
+  } catch (e) {
+    hideProgress();
+    toast("分析失败：" + e.message, true);
+  } finally {
+    setBusy(false);
+    updateButtons();
+  }
+}
+
+function renderAnalysis(a) {
+  state.missingTotal = a.missing_count;
+  $("#analysisCard").classList.remove("hidden");
+  $("#statSimsun").textContent = fmt(a.simsun_total);
+  $("#statRender").textContent = fmt(a.render_count);
+  $("#statMissing").innerHTML = `${fmt(a.missing_count)} <small>字</small>`;
+  $("#statCoverage").innerHTML = `${a.coverage_pct}<small>%</small>`;
+  $("#coverageMeter").style.width = Math.min(100, a.coverage_pct) + "%";
+  $("#analysisSub").textContent =
+    `导入字体可显示 ${fmt(a.render_count)} / SIMSUN ${fmt(a.simsun_total)} 字 · ` +
+    `缺失 ${fmt(a.missing_count)} 字（其中 ${fmt(a.absent_count)} 字未收录、${fmt(a.blank_count)} 字为空字形）`;
+  $("#missingCard").classList.remove("hidden");
+}
+
+// ---- Missing grid ----
+async function loadMissing(page) {
+  const offset = page * state.pageSize;
+  const data = await apiJson(`/api/missing/${state.fontId}?offset=${offset}&limit=${state.pageSize}`);
+  state.page = page;
+  state.missingTotal = data.total;
+  const grid = $("#missingGrid");
+  grid.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  for (const c of data.chars) {
+    const d = document.createElement("div");
+    d.className = "mchip";
+    if (c.ch && c.ch.trim() !== "") {
+      d.textContent = c.ch;
+      const cp = document.createElement("span");
+      cp.className = "cp"; cp.textContent = c.hex.replace("U+", "");
+      d.appendChild(cp);
+    } else {
+      d.innerHTML = `<span style="font-size:10px;color:#9aa1b5">${c.hex}</span>`;
+    }
+    d.title = c.hex;
+    frag.appendChild(d);
+  }
+  grid.appendChild(frag);
+  const totalPages = Math.max(1, Math.ceil(data.total / state.pageSize));
+  $("#pageInfo").textContent = `第 ${page + 1} / ${totalPages} 页 · 共 ${fmt(data.total)} 字`;
+  $("#btnPrev").disabled = page <= 0;
+  $("#btnNext").disabled = page >= totalPages - 1;
+  $("#missingSummary").textContent = `以下为相对 SIMSUN 缺失/空白的字符（可翻页查看，补全后均会用宋体填充）。`;
+}
+$("#btnPrev").addEventListener("click", () => { if (state.page > 0) loadMissing(state.page - 1); });
+$("#btnNext").addEventListener("click", () => loadMissing(state.page + 1));
+$("#btnDownloadList").addEventListener("click", () => {
+  if (state.fontId) window.location.href = `/api/missing/${state.fontId}/download`;
+});
+
+// ---- Complete ----
+$("#btnComplete").addEventListener("click", startComplete);
+async function startComplete() {
+  if (!state.fontId) return;
+  setBusy(true);
+  try {
+    const { job_id } = await apiJson(`/api/complete/${state.fontId}`, { method: "POST" });
+    showProgress(0.01, "开始补全…");
+    const job = await pollJob(job_id, (j) => setProgress(j.progress, j.message));
+    const r = job.result;
+    state.hasOutput = true;
+    hideProgress();
+    $("#downloadBar").style.display = "flex";
+    $("#downloadHint").textContent =
+      `本次补全 ${fmt(r.added)} 个字形 · 补全后字形总数 ${fmt(r.final_glyph_count)} · 仍缺 ${fmt(r.still_missing)} 字`;
+    showPreviewSection();
+    renderPreviews();
+    toast("补全完成，可下载或在下方预览效果");
+  } catch (e) {
+    hideProgress();
+    toast("补全失败：" + e.message, true);
+  } finally {
+    setBusy(false);
+    updateButtons();
+  }
+}
+
+$("#btnDownload").addEventListener("click", () => {
+  if (state.fontId) window.location.href = `/api/download/${state.fontId}`;
+});
+
+// ---- Preview ----
+function showPreviewSection() { $("#previewCard").classList.remove("hidden"); }
+
+async function buildDefaultPreviewText() {
+  try {
+    const data = await apiJson(`/api/missing/${state.fontId}?offset=0&limit=12`);
+    let chars = data.chars.map((c) => c.ch).filter((c) => c && c.trim() !== "").join("");
+    if (chars) $("#previewText").value = (chars + " 汉字ABCabc123").slice(0, 80);
+  } catch (e) {}
+}
+
+function renderPreviews() {
+  if (!state.fontId) return;
+  const text = encodeURIComponent($("#previewText").value || "汉字");
+  const size = $("#previewSize").value;
+  const ts = Date.now();
+  const orig = $("#pvOrig");
+  orig.innerHTML = `<img alt="原字体" src="/api/preview/${state.fontId}?kind=orig&text=${text}&size=${size}&t=${ts}">`;
+  if (state.hasOutput) {
+    $("#pvDone").innerHTML = `<img alt="补全后" src="/api/preview/${state.fontId}?kind=done&text=${text}&size=${size}&t=${ts}">`;
+  }
+}
+$("#btnPreview").addEventListener("click", renderPreviews);
+$("#previewSize").addEventListener("input", () => { clearTimeout(window._pv); window._pv = setTimeout(renderPreviews, 250); });
+$("#previewText").addEventListener("keydown", (e) => { if (e.key === "Enter") renderPreviews(); });
+
+// ---- Button state ----
+function setBusy(b) {
+  $("#btnAnalyze").disabled = b || !state.fontId;
+  $("#btnComplete").disabled = b || !state.fontId;
+}
+function updateButtons() {
+  $("#btnAnalyze").disabled = !state.fontId;
+  $("#btnComplete").disabled = !state.fontId;
+}
+
+loadInfo();
+</script>
+</body>
+</html>

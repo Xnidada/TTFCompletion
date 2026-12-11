@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Runtime data (uploaded fonts, generated fonts, SIMSUN reference font)
+data/
+uploads/
+outputs/
+
+# Font binaries (SIMSUN.TTC is Microsoft's copyrighted SimSun; never commit fonts)
+*.ttf
+*.ttc
+*.otf
+*.otc
+*.TTF
+*.TTC
+*.OTF
+*.OTC
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
